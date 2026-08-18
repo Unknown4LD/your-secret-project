@@ -35,7 +35,7 @@ float gnoise(vec3 p){
 
 float fbm(vec3 p){
   float a = 0.5, s = 0.0;
-  for (int i = 0; i < 5; i++){
+  for (int i = 0; i < 3; i++){
     s += a * gnoise(p);
     p *= 2.02;
     a *= 0.5;
@@ -46,16 +46,14 @@ float fbm(vec3 p){
 mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.0,-s, 0.0,1.0,0.0, s,0.0,c); }
 mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.0,0.0,0.0, 0.0,c,-s, 0.0,s,c); }
 
-// fluid, water-like domain warping
+// slow, water-like domain warping — large smooth sheets, not fine smoke
 float wisps(vec3 p, float t){
-  vec3 q = vec3(fbm(p + vec3(0.0, 0.0, t * 0.15)),
-                fbm(p + vec3(5.2, 1.3, -t * 0.12)),
-                fbm(p + vec3(1.7, 9.2, t * 0.09)));
-  vec3 r = vec3(fbm(p + 2.4 * q + vec3(1.7, 9.2, t * 0.2)),
-                fbm(p + 2.4 * q + vec3(8.3, 2.8, -t * 0.16)),
-                fbm(p + 2.4 * q + vec3(4.1, 6.4, t * 0.11)));
-  return fbm(p + 3.2 * r);
+  vec3 q = vec3(gnoise(p + vec3(0.0, 0.0, t * 0.10)),
+                gnoise(p + vec3(5.2, 1.3, -t * 0.08)),
+                gnoise(p + vec3(1.7, 9.2, t * 0.06)));
+  return fbm(p + 1.6 * q);
 }
+
 
 void main(){
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);

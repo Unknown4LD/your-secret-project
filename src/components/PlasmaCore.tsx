@@ -108,8 +108,9 @@ void main(){
     col += (colF * df * 1.35 + colB * db) * inside;
 
     // bright filament cores
-    float hot = pow(clamp(1.0 - abs(nf) * 7.0, 0.0, 1.0), 2.0);
-    col += mix(vec3(0.85, 0.90, 1.0), vec3(1.0, 0.60, 0.90), 0.5 + 0.5 * nf) * hot * 0.55 * inside;
+    float hot = pow(rf1, 3.0) * (0.4 + 0.8 * fres);
+    col += mix(vec3(0.85, 0.90, 1.0), vec3(1.0, 0.60, 0.90), 0.5 + 0.5 * nf) * hot * 0.7 * inside;
+
 
     // ---- thin bright rim (bubble skin) ----
     float rim = smoothstep(0.009, 0.0, abs(r - R));

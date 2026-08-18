@@ -65,7 +65,7 @@ void main(){
   vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
   float t = uTime;
   float r = length(uv);
-  float R = 0.40;
+  float R = 0.25;
 
   vec3 col = vec3(0.0);
 

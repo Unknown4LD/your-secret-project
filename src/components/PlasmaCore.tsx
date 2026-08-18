@@ -61,12 +61,10 @@ float sheet(float n, float level, float w){
 }
 
 
-void main(){
-  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
-  float t = uTime;
+// ---------- the plasma orb, as a reusable function so water can reflect it ----------
+vec3 orb(vec2 uv, float t){
   float r = length(uv);
   float R = 0.40;
-
   vec3 col = vec3(0.0);
 
   // ---- outer atmospheric glow (tight, so the field stays black) ----
@@ -96,8 +94,6 @@ void main(){
     float df = (rf1 + rf2 * 0.75) * shell;
     float db = rb1 * (0.18 + 0.6 * fres) * 0.45;
 
-
-
     // deep blue -> violet -> hot magenta
     vec3 c1 = vec3(0.12, 0.28, 1.00);
     vec3 c2 = vec3(0.60, 0.10, 1.00);
@@ -114,7 +110,6 @@ void main(){
     float hot = pow(rf1, 3.0) * (0.4 + 0.8 * fres);
     col += mix(vec3(0.85, 0.90, 1.0), vec3(1.0, 0.60, 0.90), 0.5 + 0.5 * nf) * hot * 0.7 * inside;
 
-
     // ---- thin bright rim (bubble skin) ----
     float rim = smoothstep(0.009, 0.0, abs(r - R));
     float rimHue = 0.5 + 0.5 * sin(atan(uv.y, uv.x) * 1.3 + t * 0.3);
@@ -122,16 +117,87 @@ void main(){
     col += rimCol * rim * 1.9;
     col += rimCol * smoothstep(0.040, 0.0, abs(r - R)) * 0.35;
   }
+  return col;
+}
 
+// ---------- water surface ----------
+// height field of the ocean in "plane" space (x = across, y = distance)
+float waveField(vec2 p, float t){
+  float h = 0.0;
+  h += 0.60 * sin(p.y * 7.0 - t * 1.30 + sin(p.x * 3.1 + t * 0.5) * 0.8);
+  h += 0.35 * sin(p.y * 13.0 - t * 1.90 + cos(p.x * 5.7 - t * 0.4) * 1.1);
+  h += 0.22 * sin((p.x * 6.3 + p.y * 9.1) - t * 1.10);
+  h += 0.80 * fbm(vec3(p.x * 3.0, p.y * 4.0, t * 0.35));
+  h += 0.35 * fbm(vec3(p.x * 9.0, p.y * 11.0, t * 0.75));
+  return h;
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / min(uRes.x, uRes.y);
+  float t = uTime;
+
+  // orb sits a little above centre so the sea has room
+  vec2 ouv = uv - vec2(0.0, 0.16);
+  float horizon = -0.28;
+
+  vec3 col = orb(ouv, t);
+
+  if (uv.y < horizon) {
+    float d = horizon - uv.y;                       // screen distance below the waterline
+    float persp = 1.0 / (d * 6.0 + 0.10);           // near = stretched, far = compressed
+    vec2 wp = vec2(uv.x * persp * 0.55, persp * 0.22 - t * 0.045);
+
+    // surface slope -> reflection distortion
+    float e = 0.006;
+    float h  = waveField(wp, t);
+    float hx = waveField(wp + vec2(e, 0.0), t) - h;
+    float hy = waveField(wp + vec2(0.0, e), t) - h;
+    vec2 slope = vec2(hx, hy) / e;
+
+    float rough = 0.0035 + 0.020 / (persp * 2.0 + 1.0);
+    vec2 off = vec2(slope.x, slope.y) * rough * 0.012;
+
+    // mirrored sample of the orb, wobbled by the surface
+    vec2 ruv = vec2(uv.x + off.x, horizon + (horizon - uv.y) * 0.95 + off.y) - vec2(0.0, 0.16);
+    vec3 refl = orb(ruv, t);
+
+    // reflections dim and smear with distance from the waterline
+    float fade = exp(-d * 2.6);
+    col = refl * (0.55 + 0.45 * fade) * (0.35 + 0.65 * fade);
+
+    // deep water body tint, lit from the core above
+    float lat = exp(-abs(uv.x) * 1.6);
+    col += vec3(0.05, 0.02, 0.14) * fade * 1.2 * lat;
+
+    // specular glints riding the wave crests
+    float crest = clamp(h * 0.55 + 0.5, 0.0, 1.0);
+    float spark = pow(crest, 9.0) * exp(-d * 3.2) * lat;
+    col += mix(vec3(0.55, 0.35, 1.0), vec3(1.0, 0.45, 0.80), 0.5 + 0.5 * sin(uv.x * 7.0 + t * 0.6)) * spark * 1.25;
+
+    // fine chop sparkle far out
+    float chop = pow(clamp(fbm(vec3(wp * 26.0, t * 1.2)) * 1.6 + 0.5, 0.0, 1.0), 12.0);
+    col += vec3(0.75, 0.65, 1.0) * chop * exp(-d * 1.4) * 0.5;
+
+    // caustic ripple rings spreading from directly under the core
+    float ring = sin(length(vec2(uv.x * 1.6, d * 3.0)) * 26.0 - t * 2.2);
+    col += vec3(0.35, 0.18, 0.85) * pow(max(ring, 0.0), 6.0) * exp(-d * 4.0) * lat * 0.35;
+
+    // waterline contact glow
+    col += vec3(0.85, 0.35, 0.95) * exp(-d * 46.0) * 0.55 * exp(-abs(uv.x) * 2.2);
+  } else {
+    // faint haze just above the sea, lit by the core
+    col += vec3(0.10, 0.03, 0.22) * exp(-(uv.y - horizon) * 9.0) * exp(-abs(uv.x) * 1.8) * 0.5;
+  }
 
   // subtle dithering to kill banding, keep background pure black
-  float d = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
-  col += d * 0.004;
+  float dd = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
+  col += dd * 0.004;
 
   col = col / (1.0 + col * 0.55);          // tone map
   col = pow(max(col, 0.0), vec3(0.85));
   outColor = vec4(col, 1.0);
 }
+
 `;
 
 function compile(gl: WebGL2RenderingContext, type: number, src: string) {

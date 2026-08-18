@@ -65,51 +65,57 @@ void main(){
 
   vec3 col = vec3(0.0);
 
-  // ---- outer atmospheric glow ----
-  float g = exp(-max(r - R, 0.0) * 8.0);
-  vec3 glowCol = mix(vec3(0.55, 0.05, 0.35), vec3(0.18, 0.08, 0.75), 0.5 + 0.5 * sin(atan(uv.y, uv.x) * 1.0 + t * 0.2));
-  col += glowCol * g * 0.55;
+  // ---- outer atmospheric glow (tight, so the field stays black) ----
+  float g = exp(-max(r - R, 0.0) * 16.0);
+  vec3 glowCol = mix(vec3(0.60, 0.03, 0.30), vec3(0.20, 0.06, 0.80), 0.5 + 0.5 * sin(atan(uv.y, uv.x) + t * 0.2));
+  col += glowCol * g * 0.30;
 
-  if (r < R * 1.02) {
+  if (r < R * 1.03) {
     float z = sqrt(max(R * R - r * r, 0.0));
-    vec3 sp = vec3(uv, z) / R;                 // point on sphere
-    vec3 sp2 = vec3(uv, -z) / R;               // back face
-    mat3 rot = rotY(t * 0.10) * rotX(sin(t * 0.07) * 0.35);
+    vec3 sp = vec3(uv, z) / R;                 // front of sphere
+    vec3 sp2 = vec3(uv, -z) / R;               // back of sphere
+    mat3 rot = rotY(t * 0.09) * rotX(sin(t * 0.06) * 0.30);
     vec3 pf = rot * sp;
     vec3 pb = rot * sp2;
 
-    float nf = wisps(pf * 1.9, t);
-    float nb = wisps(pb * 1.9, t * 0.9 + 3.0);
+    float nf = wisps(pf * 1.05, t);
+    float nb = wisps(pb * 1.05, t * 0.85 + 4.0);
 
-    // fresnel: shell is denser toward the silhouette
-    float fres = pow(clamp(1.0 - z / R, 0.0, 1.0), 1.6);
+    // thin, smooth silk ribbons rather than a dense cloud
+    float rf1 = pow(clamp(1.0 - abs(nf) * 3.4, 0.0, 1.0), 3.0);
+    float rf2 = pow(clamp(1.0 - abs(nf - 0.26) * 4.6, 0.0, 1.0), 3.5);
+    float rb1 = pow(clamp(1.0 - abs(nb) * 3.8, 0.0, 1.0), 3.2);
 
-    float df = smoothstep(0.02, 0.55, abs(nf) * 1.6) * (0.35 + 0.9 * fres);
-    float db = smoothstep(0.05, 0.60, abs(nb) * 1.6) * (0.25 + 0.7 * fres) * 0.55;
+    float fres = pow(clamp(1.0 - z / R, 0.0, 1.0), 1.3);
+    float shell = 0.30 + 0.95 * fres;
 
-    // chromatic ramp: deep blue -> violet -> magenta -> hot pink
-    vec3 c1 = vec3(0.10, 0.20, 1.00);
-    vec3 c2 = vec3(0.55, 0.12, 0.95);
-    vec3 c3 = vec3(1.00, 0.10, 0.45);
-    float hf = clamp(nf * 0.9 + 0.5 + 0.25 * sin(atan(uv.y, uv.x) * 1.5 + t * 0.25), 0.0, 1.0);
-    float hb = clamp(nb * 0.9 + 0.5, 0.0, 1.0);
+    float df = (rf1 + rf2 * 0.7) * shell;
+    float db = rb1 * (0.20 + 0.6 * fres) * 0.45;
+
+    // deep blue -> violet -> hot magenta
+    vec3 c1 = vec3(0.12, 0.28, 1.00);
+    vec3 c2 = vec3(0.60, 0.10, 1.00);
+    vec3 c3 = vec3(1.00, 0.08, 0.45);
+    float hf = clamp(0.5 + 0.9 * nf + 0.30 * sin(atan(uv.y, uv.x) * 1.4 + t * 0.25), 0.0, 1.0);
+    float hb = clamp(0.5 + 0.9 * nb, 0.0, 1.0);
     vec3 colF = hf < 0.5 ? mix(c1, c2, hf * 2.0) : mix(c2, c3, (hf - 0.5) * 2.0);
     vec3 colB = hb < 0.5 ? mix(c1, c2, hb * 2.0) : mix(c2, c3, (hb - 0.5) * 2.0);
 
-    float inside = smoothstep(R, R - 0.006, r);
-    col += (colF * df * 1.5 + colB * db * 1.2) * inside;
+    float inside = smoothstep(R, R - 0.005, r);
+    col += (colF * df * 1.35 + colB * db) * inside;
 
-    // hot cores in the thickest wisps
-    float hot = smoothstep(0.55, 0.95, abs(nf) * 1.8) * fres;
-    col += mix(vec3(1.0, 0.55, 0.85), vec3(0.7, 0.85, 1.0), 0.5 + 0.5 * nf) * hot * 0.9 * inside;
+    // bright filament cores
+    float hot = pow(clamp(1.0 - abs(nf) * 7.0, 0.0, 1.0), 2.0);
+    col += mix(vec3(0.85, 0.90, 1.0), vec3(1.0, 0.60, 0.90), 0.5 + 0.5 * nf) * hot * 0.55 * inside;
 
     // ---- thin bright rim (bubble skin) ----
-    float rim = smoothstep(0.010, 0.0, abs(r - R));
+    float rim = smoothstep(0.009, 0.0, abs(r - R));
     float rimHue = 0.5 + 0.5 * sin(atan(uv.y, uv.x) * 1.3 + t * 0.3);
-    vec3 rimCol = mix(vec3(1.0, 0.25, 0.55), vec3(0.45, 0.45, 1.0), rimHue);
-    col += rimCol * rim * 1.7;
-    col += rimCol * smoothstep(0.045, 0.0, abs(r - R)) * 0.45;
+    vec3 rimCol = mix(vec3(1.0, 0.22, 0.50), vec3(0.40, 0.45, 1.0), rimHue);
+    col += rimCol * rim * 1.9;
+    col += rimCol * smoothstep(0.040, 0.0, abs(r - R)) * 0.35;
   }
+
 
   // subtle dithering to kill banding, keep background pure black
   float d = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;

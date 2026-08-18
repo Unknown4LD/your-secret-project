@@ -82,15 +82,18 @@ void main(){
     float nb = wisps(pb * 1.05, t * 0.85 + 4.0);
 
     // thin, smooth silk ribbons rather than a dense cloud
-    float rf1 = pow(clamp(1.0 - abs(nf) * 3.4, 0.0, 1.0), 3.0);
-    float rf2 = pow(clamp(1.0 - abs(nf - 0.26) * 4.6, 0.0, 1.0), 3.5);
-    float rb1 = pow(clamp(1.0 - abs(nb) * 3.8, 0.0, 1.0), 3.2);
+    float xf = fract(nf * 3.0 + 0.5);
+    float xb = fract(nb * 3.0 + 0.5);
+    float rf1 = pow(clamp(1.0 - abs(xf - 0.5) * 2.0, 0.0, 1.0), 16.0);
+    float rf2 = pow(clamp(1.0 - abs(fract(nf * 2.0 + 0.2) - 0.5) * 2.0, 0.0, 1.0), 24.0);
+    float rb1 = pow(clamp(1.0 - abs(xb - 0.5) * 2.0, 0.0, 1.0), 20.0);
 
     float fres = pow(clamp(1.0 - z / R, 0.0, 1.0), 1.3);
-    float shell = 0.30 + 0.95 * fres;
+    float shell = 0.25 + 1.05 * fres;
 
-    float df = (rf1 + rf2 * 0.7) * shell;
-    float db = rb1 * (0.20 + 0.6 * fres) * 0.45;
+    float df = (rf1 + rf2 * 0.6) * shell;
+    float db = rb1 * (0.15 + 0.6 * fres) * 0.40;
+
 
     // deep blue -> violet -> hot magenta
     vec3 c1 = vec3(0.12, 0.28, 1.00);

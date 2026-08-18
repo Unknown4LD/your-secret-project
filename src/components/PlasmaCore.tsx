@@ -51,7 +51,13 @@ float wisps(vec3 p, float t){
   vec3 q = vec3(gnoise(p + vec3(0.0, 0.0, t * 0.10)),
                 gnoise(p + vec3(5.2, 1.3, -t * 0.08)),
                 gnoise(p + vec3(1.7, 9.2, t * 0.06)));
-  return fbm(p + 1.6 * q);
+  return gnoise(p + 1.3 * q) + 0.35 * gnoise(p * 2.1 + 2.0 * q);
+}
+
+// a single smooth flowing sheet at an iso-level of the field
+float sheet(float n, float level, float w){
+  float d = (n - level) / w;
+  return exp(-d * d);
 }
 
 
@@ -76,21 +82,20 @@ void main(){
     vec3 pf = rot * sp;
     vec3 pb = rot * sp2;
 
-    float nf = wisps(pf * 1.05, t);
-    float nb = wisps(pb * 1.05, t * 0.85 + 4.0);
+    float nf = wisps(pf * 0.75, t);
+    float nb = wisps(pb * 0.75, t * 0.85 + 4.0);
 
-    // thin, smooth silk ribbons rather than a dense cloud
-    float xf = fract(nf * 3.0 + 0.5);
-    float xb = fract(nb * 3.0 + 0.5);
-    float rf1 = pow(clamp(1.0 - abs(xf - 0.5) * 2.0, 0.0, 1.0), 16.0);
-    float rf2 = pow(clamp(1.0 - abs(fract(nf * 2.0 + 0.2) - 0.5) * 2.0, 0.0, 1.0), 24.0);
-    float rb1 = pow(clamp(1.0 - abs(xb - 0.5) * 2.0, 0.0, 1.0), 20.0);
+    // a few wide, liquid sheets — the interior stays mostly empty
+    float rf1 = sheet(nf, 0.00, 0.055);
+    float rf2 = sheet(nf, 0.26, 0.040);
+    float rb1 = sheet(nb, -0.14, 0.050);
 
-    float fres = pow(clamp(1.0 - z / R, 0.0, 1.0), 1.3);
-    float shell = 0.25 + 1.05 * fres;
+    float fres = pow(clamp(1.0 - z / R, 0.0, 1.0), 1.2);
+    float shell = 0.30 + 1.00 * fres;
 
-    float df = (rf1 + rf2 * 0.6) * shell;
-    float db = rb1 * (0.15 + 0.6 * fres) * 0.40;
+    float df = (rf1 + rf2 * 0.75) * shell;
+    float db = rb1 * (0.18 + 0.6 * fres) * 0.45;
+
 
 
     // deep blue -> violet -> hot magenta

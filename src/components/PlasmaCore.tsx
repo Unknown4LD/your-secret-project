@@ -137,7 +137,8 @@ void main(){
   float t = uTime;
 
   // orb sits a little above centre so the sea has room
-  vec2 ouv = uv - vec2(0.0, 0.16);
+  float S = 0.74;                                  // orb scale
+  vec2 ouv = (uv - vec2(0.0, 0.14)) / S;
   float horizon = -0.28;
 
   vec3 col = orb(ouv, t);
@@ -155,10 +156,10 @@ void main(){
     vec2 slope = vec2(hx, hy) / e;
 
     float rough = 0.0035 + 0.020 / (persp * 2.0 + 1.0);
-    vec2 off = vec2(slope.x, slope.y) * rough * 0.012;
+    vec2 off = vec2(slope.x, slope.y * 0.7) * rough * 0.030;
 
     // mirrored sample of the orb, wobbled by the surface
-    vec2 ruv = vec2(uv.x + off.x, horizon + (horizon - uv.y) * 0.95 + off.y) - vec2(0.0, 0.16);
+    vec2 ruv = (vec2(uv.x + off.x, horizon + (horizon - uv.y) * 0.95 + off.y) - vec2(0.0, 0.14)) / S;
     vec3 refl = orb(ruv, t);
 
     // reflections dim and smear with distance from the waterline
@@ -180,7 +181,7 @@ void main(){
 
     // caustic ripple rings spreading from directly under the core
     float ring = sin(length(vec2(uv.x * 1.6, d * 3.0)) * 26.0 - t * 2.2);
-    col += vec3(0.35, 0.18, 0.85) * pow(max(ring, 0.0), 6.0) * exp(-d * 4.0) * lat * 0.35;
+    col += vec3(0.35, 0.18, 0.85) * pow(max(ring, 0.0), 6.0) * exp(-d * 4.0) * lat * 0.18;
 
     // waterline contact glow
     col += vec3(0.85, 0.35, 0.95) * exp(-d * 46.0) * 0.55 * exp(-abs(uv.x) * 2.2);

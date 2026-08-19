@@ -86,7 +86,7 @@ export function createAngelRenderer(canvas: HTMLCanvasElement) {
     energy += (p.energy - energy) * k;
     turb += (p.turbulence - turb) * k;
     amp += (getVoiceAmplitude() - amp) * (1 - Math.exp(-dt * 9));
-    for (let i = 0; i < 3; i++) tint[i] += (p.tint[i]! - tint[i]!) * k;
+    for (let i = 0; i < 3; i++) tint[i] = (tint[i] ?? 1) + ((p.tint[i] ?? 1) - (tint[i] ?? 1)) * k;
 
     const req = drainRipple();
     if (req) {

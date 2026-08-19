@@ -137,8 +137,8 @@ void main(){
   float t = uTime;
 
   // orb sits a little above centre so the sea has room
-  float S = 0.74;                                  // orb scale
-  vec2 ouv = (uv - vec2(0.0, 0.14)) / S;
+  float S = 0.58;                                  // orb scale
+  vec2 ouv = (uv - vec2(0.0, 0.02)) / S;
   float horizon = -0.28;
 
   vec3 col = orb(ouv, t);
@@ -159,7 +159,7 @@ void main(){
     vec2 off = vec2(slope.x, slope.y * 0.7) * rough * 0.030;
 
     // mirrored sample of the orb, wobbled by the surface
-    vec2 ruv = (vec2(uv.x + off.x, horizon + (horizon - uv.y) * 0.95 + off.y) - vec2(0.0, 0.14)) / S;
+    vec2 ruv = (vec2(uv.x + off.x, horizon + (horizon - uv.y) * 0.95 + off.y) - vec2(0.0, 0.02)) / S;
     vec3 refl = orb(ruv, t);
 
     // reflections dim and smear with distance from the waterline
